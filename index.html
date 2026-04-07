@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Rifa Pro</title>
+
+  <style>
+    body {
+      font-family: Arial;
+      background: #f4f6f9;
+      text-align: center;
+      margin: 0;
+    }
+
+    header {
+      background: #4CAF50;
+      color: white;
+      padding: 20px;
+      font-size: 24px;
+      font-weight: bold;
+    }
+
+    .contador {
+      margin: 10px;
+      font-size: 18px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      gap: 6px;
+      max-width: 600px;
+      margin: 20px auto;
+      padding: 10px;
+    }
+
+    .cell {
+      padding: 12px;
+      background-color: #4CAF50;
+      color: white;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: bold;
+      transition: 0.2s;
+    }
+
+    .cell:hover {
+      transform: scale(1.05);
+    }
+
+    .selected {
+      background-color: red;
+      cursor: not-allowed;
+    }
+
+    .temp {
+      background-color: orange;
+    }
+
+    #resumen {
+      margin: 15px;
+      font-size: 16px;
+    }
+
+    button {
+      padding: 12px 20px;
+      border: none;
+      background: #4CAF50;
+      color: white;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 16px;
+    }
+
+    button:hover {
+      background: #45a049;
+    }
+  </style>
+</head>
+
+<body>
+
+<header>🎉 Rifa $500.000 🎉</header>
+
+<div class="contador" id="contador">Cargando...</div>
+
+<div class="grid" id="grid"></div>
+
+<div id="resumen"></div>
+<button onclick="confirmar()">Confirmar selección</button>
+
+<script>
+  const grid = document.getElementById('grid');
+  const contador = document.getElementById('contador');
+
+  // 🔗 CONFIGURA ESTO
+  const apiURL = "https://script.google.com/macros/s/AKfycbxaiVw681R_l4XAGOMtg7hhgQ8AScn9MXYzE1rKBSOP0TsFOcpTK0Hbp0comUkIy_63xw/exec";
+  const formBase = "https://docs.google.com/forms/d/e/1FAIpQLSdnKZOkaYOFEyz9M_cn5tgqtHGDhnV7Xbni8RPv-G_T6w9IAA/viewform?usp=pp_url&entry.984892060=25";
+  const entryID = "entry.984892060";
+
+  const precio = 15000;
+
+  let disponibles = 0;
+  let seleccionados = [];
+
+  async function cargarNumeros() {
+    const res = await fetch(apiURL);
+    const data = await res.json();
+
+    data.forEach(item => {
+      const num = item[0];
+      const estado = item[1];
+
+      const cell = document.createElement('div');
+      cell.classList.add('cell');
+      cell.textContent = num;
+
+      if (estado === "Ocupado") {
+        cell.classList.add('selected');
+      } else {
+        disponibles++;
+      }
+
+      cell.addEventListener('click', () => {
+        if (cell.classList.contains('selected')) return;
+
+        if (cell.classList.contains('temp')) {
+          cell.classList.remove('temp');
+          seleccionados = seleccionados.filter(n => n !== num);
+        } else {
+          cell.classList.add('temp');
+          seleccionados.push(num);
+        }
+
+        actualizarResumen();
+      });
+
+      grid.appendChild(cell);
+    });
+
+    actualizarContador();
+  }
+
+  function actualizarContador() {
+    contador.textContent = `Disponibles: ${disponibles}`;
+  }
+
+  function actualizarResumen() {
+    const resumen = document.getElementById('resumen');
+    const total = seleccionados.length * precio;
+
+    resumen.innerHTML = `
+      Números: ${seleccionados.join(', ') || 'Ninguno'} <br>
+      Total: $${total}
+    `;
+  }
+
+  async function confirmar() {
+    if (seleccionados.length === 0) {
+      alert("Selecciona al menos un número");
+      return;
+    }
+
+    for (let num of seleccionados) {
+      await fetch(apiURL, {
+        method: "POST",
+        body: `number=${num}`,
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded"
+        }
+      });
+    }
+
+    const numerosTexto = seleccionados.join(', ');
+    const total = seleccionados.length * precio;
+
+    // 🔗 FORMULARIO CON DATOS
+    const urlForm = `${formBase}?${entryID}=${numerosTexto}`;
+    window.open(urlForm, '_blank');
+
+    // 📲 WHATSAPP OPCIONAL
+    const mensaje = `Hola, quiero estos números: ${numerosTexto}. Total: $${total}`;
+    const whatsapp = `https://wa.me/?text=${encodeURIComponent(mensaje)}`;
+    window.open(whatsapp, '_blank');
+
+    location.reload();
+  }
+
+  cargarNumeros();
+</script>
+
+</body>
+</html>
